@@ -65,14 +65,43 @@ python -m reproduction.report --results "$RUN_ROOT/results" --output "$RUN_ROOT/
 - **Thought removal.** Compare greedy answers on the same held-out items with six and zero thought slots. Both settings keep the start and end markers. Report accuracy and its paired difference with 1,000 percentile bootstrap resamples, plus the exact two-sided McNemar p-value and counts of discordant pairs.
 - **Gradient subspaces.** Fit uncentered SVDs to the partial gradients of summed gold-answer token NLL, using a separate basis for each of the six recurrent inputs. Keep the smallest rank that covers at least 95% of squared singular values. Compare with rank-matched Gaussian QR bases at `α = 0, 1, 25, 100`. The paper protocol fits on the test items. The validation-fit check also evaluates on the complete test split. Adjacent-step overlap is the mean squared cosine of principal angles.
 
-The report command writes four SVG figures and a Markdown table. Per-example predictions, per-depth BFS measurements, basis ranks, intervention metrics and bootstrap intervals are recorded alongside the report inputs.
+The report command writes four SVG figures and a Markdown table. Use `--recipes prosqa-coconut prosqa-pat` to render only the two ProsQA runs. Per-example predictions, per-depth BFS measurements, basis ranks, intervention metrics and bootstrap intervals are recorded alongside the report inputs.
 
-## Results status
+## ProsQA held-out results
 
-The following values are the paper's GPT-2 references. Reproduced figures and accuracy estimates depend on completion of the full runs. [Paper, Table 17](https://arxiv.org/pdf/2606.12689v2)
+Both models completed 50 epochs with seed 0. Coconut used the best validation checkpoint from epoch index 39 (93.0% validation accuracy). PaT used epoch index 36 (98.0%). The paired test uses all 500 test examples. The paper's GPT-2 reference scores come from [Table 17](https://arxiv.org/pdf/2606.12689v2).
 
-| Run | Six thoughts | Zero thoughts |
-| --- | ---: | ---: |
-| ProsQA Coconut | 98.0% | 97.8% |
-| ProsQA PaT | 95.4% | 95.6% |
-| GSM8K-Aug Coconut | 35.7% | 7.7% |
+| Run | Six thoughts | Zero thoughts | Paired difference [95% CI], pp | Exact McNemar p | Paper six / zero |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| ProsQA Coconut | 91.2% | 91.0% | +0.2 [0.0, +0.6] | 1.0 | 98.0% / 97.8% |
+| ProsQA PaT | 96.2% | 96.4% | −0.2 [−0.6, 0.0] | 1.0 | 95.4% / 95.6% |
+
+Thought removal changes correctness on one example per model. The paired differences match the paper. Coconut's absolute accuracies are 6.8 percentage points below the paper in both conditions. PaT's are 0.8 percentage points above.
+
+![Paired test accuracy change after thought removal](figures/prosqa/thought-removal.svg)
+
+### Graph frontiers
+
+Both models assign more probability to target-reaching nodes and show lower normalized entropy at the deeper frontiers. PaT reproduces the broad BFS-like pattern. It also shows a sharper change from step 3 to step 4. Among the 170 examples with eligible frontiers at both depths, target-reaching mass rises by 0.451 for PaT and by 0.016 for Coconut. The paired 95% intervals are [0.368, 0.526] and [−0.090, 0.128], respectively. Compare [Figure 1a](https://arxiv.org/pdf/2606.12689v2).
+
+![Frontier entropy and probability mass by thought step](figures/prosqa/bfs.svg)
+
+### Gradient-subspace interventions
+
+On the ProsQA Coconut test set, ablation and the identity condition preserve all answers with the test-fitted basis. At α = 100, answer flip rates are 35.6% with the gradient basis and 19.0% with the rank-matched random basis. The corresponding accuracies are 58.4% and 76.0%. The gradient flip rate is close to the paper's 34.4%. The random control is more disruptive than its 1.2% reference. See [Table 24](https://arxiv.org/pdf/2606.12689v2).
+
+![Interventions with gradient bases fitted on test](figures/prosqa/subspaces-test.svg)
+
+With bases fitted on validation and evaluated on test, α = 100 flips 5.4% of answers for the gradient basis and 1.2% for the random control. Test accuracies are 87.4% and 90.4%. In both fits, adjacent-step overlap is at least 0.79 for gradient bases and at most 0.05 for random bases. Compare [Figure 5](https://arxiv.org/pdf/2606.12689v2).
+
+![Interventions with gradient bases fitted on validation](figures/prosqa/subspaces-valid.svg)
+
+The ProsQA training loops used 7.87 A100-hours in total, based on the padded-token training logs. The corresponding throughput was 21.3k tokens/s/GPU for Coconut and 52.5k for PaT.
+
+<!-- gsm-results:start -->
+
+## GSM8K-Aug results status
+
+The GSM8K-Aug held-out analyses require the completed CoT initializer and its subsequent Coconut run. The paper reports 35.7% with six thoughts and 7.7% with zero for GPT-2 Coconut. [Paper, Table 17](https://arxiv.org/pdf/2606.12689v2)
+
+<!-- gsm-results:end -->

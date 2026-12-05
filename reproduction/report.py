@@ -20,7 +20,8 @@ REFERENCE = {
     "prosqa-pat": (95.4, 95.6),
     "gsm-coconut": (35.7, 7.7),
 }
-COLORS = ("#1d6b73", "#c25536", "#4e5681")
+COLORS = dict(zip(LABELS, ("#1d6b73", "#c25536", "#4e5681"), strict=True))
+CONTROL_COLORS = {"gradient": "#1d6b73", "random": "#c25536"}
 
 
 def interval(ax: Axes, x: list[int], stats: list[dict[str, Any]], label: str, color: str) -> None:
@@ -40,12 +41,16 @@ def bfs_plot(metrics: dict[str, Any], output: Path) -> None:
     fields = ("entropy", "candidate_mass", "target_mass")
     titles = ("Normalized entropy", "Frontier probability mass", "Target-reaching mass")
     for ax, field, title in zip(axes, fields, titles, strict=True):
-        for (recipe, result), color in zip(metrics.items(), COLORS, strict=True):
+        for recipe, result in metrics.items():
             if "bfs" not in result:
                 continue
             points = [(int(k), value[field]) for k, value in result["bfs"].items() if value]
             interval(
-                ax, [k for k, _ in points], [value for _, value in points], LABELS[recipe], color
+                ax,
+                [k for k, _ in points],
+                [value for _, value in points],
+                LABELS[recipe],
+                COLORS[recipe],
             )
         ax.set(title=title, xlabel="Thought step", xticks=list(range(5)), ylim=(0, 1))
     axes[0].legend(frameon=False)
@@ -54,7 +59,7 @@ def bfs_plot(metrics: dict[str, Any], output: Path) -> None:
 
 def removal_plot(metrics: dict[str, Any], output: Path) -> None:
     figure, ax = plt.subplots(figsize=(7, 2.8), layout="constrained")
-    for index, ((recipe, result), color) in enumerate(zip(metrics.items(), COLORS, strict=True)):
+    for index, (recipe, result) in enumerate(metrics.items()):
         difference = result["thought_removal"]["difference"]
         mean = difference["mean"] * 100
         low, high = (bound * 100 for bound in difference["ci95"])
@@ -64,7 +69,7 @@ def removal_plot(metrics: dict[str, Any], output: Path) -> None:
             xerr=[[max(0, mean - low)], [max(0, high - mean)]],
             fmt="o",
             capsize=4,
-            color=color,
+            color=COLORS[recipe],
         )
     ax.axvline(0, color="#666666", linestyle="--", linewidth=1)
     ax.set(
@@ -79,10 +84,13 @@ def removal_plot(metrics: dict[str, Any], output: Path) -> None:
 def subspace_plots(metrics: dict[str, Any], output: Path) -> None:
     coconut = {key: value for key, value in metrics.items() if "subspaces" in value}
     for split in ("test", "valid"):
-        figure, axes = plt.subplots(2, 3, figsize=(11, 5.3), layout="constrained")
+        figure, axes = plt.subplots(
+            len(coconut), 3, figsize=(11, 2.65 * len(coconut)), layout="constrained", squeeze=False
+        )
         for (recipe, result), row in zip(coconut.items(), axes, strict=True):
             controls = result["subspaces"][split]
-            for (name, control), color in zip(controls.items(), COLORS, strict=False):
+            for name, control in controls.items():
+                color = CONTROL_COLORS[name]
                 conditions = control["conditions"]
                 ticks = list(range(len(conditions)))
                 for ax, field in zip(row[:2], ("accuracy", "flip_rate"), strict=True):
@@ -118,7 +126,7 @@ def subspace_plots(metrics: dict[str, Any], output: Path) -> None:
         finish(figure, output, f"subspaces-{split}")
 
 
-def markdown(metrics: dict[str, Any], output: Path) -> None:
+def markdown(metrics: dict[str, Any], output: Path, plots: list[str]) -> None:
     lines = [
         "# Held-out GPT-2 results",
         "",
@@ -137,7 +145,7 @@ def markdown(metrics: dict[str, Any], output: Path) -> None:
             f"{difference['mean'] * 100:+.2f} [{low:+.2f}, {high:+.2f}] | "
             f"{stats['mcnemar_p']:.4g} | {reference[0]:.1f} / {reference[1]:.1f} |"
         )
-    for name in ("bfs", "thought-removal", "subspaces-test", "subspaces-valid"):
+    for name in plots:
         lines.extend(("", f"![{name}](./{name}.svg)"))
     (output / "results.md").write_text("\n".join(lines) + "\n")
 
@@ -146,18 +154,26 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate the figures and results table")
     parser.add_argument("--results", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--recipes", choices=LABELS, nargs="+", default=list(LABELS))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     metrics = {
-        name: json.loads((args.results / name / "metrics.json").read_text()) for name in LABELS
+        name: json.loads((args.results / name / "metrics.json").read_text())
+        for name in args.recipes
     }
     plt.rcParams.update(
         {"axes.spines.top": False, "axes.spines.right": False, "svg.fonttype": "none"}
     )
-    bfs_plot(metrics, args.output)
+    plots = []
+    if any("bfs" in result for result in metrics.values()):
+        bfs_plot(metrics, args.output)
+        plots.append("bfs")
     removal_plot(metrics, args.output)
-    subspace_plots(metrics, args.output)
-    markdown(metrics, args.output)
+    plots.append("thought-removal")
+    if any("subspaces" in result for result in metrics.values()):
+        subspace_plots(metrics, args.output)
+        plots.extend(("subspaces-test", "subspaces-valid"))
+    markdown(metrics, args.output, plots)
 
 
 if __name__ == "__main__":
