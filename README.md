@@ -22,16 +22,31 @@ Set `DATA_ROOT` to a shared directory containing `manifest.json` and the six JSO
 | ProsQA | `prosqa_{train,valid,test}.json` | 17,886 | 300 | 500 |
 | GSM8K-Aug | `gsm_{train,valid,test}.json` | 385,620 | 500 | 1,319 |
 
+The [split manifest](data/manifest.json) records the source revision, row counts, and SHA-256 hashes used in the experiments. To stage the data on shared storage, run the following from the repository root.
+
+```bash
+export DATA_ROOT=/path/to/verified/splits
+mkdir -p "$DATA_ROOT"
+cp data/manifest.json "$DATA_ROOT/manifest.json"
+data_source=$(python -c 'import json; print(json.load(open("data/manifest.json"))["source"])')
+for task in prosqa gsm; do
+  for split in train valid test; do
+    file="${task}_${split}.json"
+    curl --fail --location --retry 2 "$data_source/$file" --output "$DATA_ROOT/$file.part" &&
+      mv "$DATA_ROOT/$file.part" "$DATA_ROOT/$file"
+  done
+done
+```
+
 ## Run
 
-Install into an active Python 3.12 environment with CUDA-enabled PyTorch. Use paths on shared storage for `DATA_ROOT`, `RUN_ROOT`, and the model cache. The default pretrained model is [public GPT-2 revision 607a30d783df](https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e). Set `BASE_MODEL` to a local copy of that snapshot for offline execution.
+Install into an active Python 3.12 environment with CUDA-enabled PyTorch. The reproduced runs used PyTorch 2.15.0+cu132 and Transformers 5.22.1 on A100 GPUs. Use paths on shared storage for `DATA_ROOT`, `RUN_ROOT`, and the model cache. The default pretrained model is [public GPT-2 revision 607a30d783df](https://huggingface.co/openai-community/gpt2/tree/607a30d783dfa663caf39e06633721c8d4cfcd7e). Set `BASE_MODEL` to a local copy of that snapshot for offline execution.
 
 ```bash
 python -m pip install -e '.[dev]'
 pre-commit install
 pre-commit run --all-files
 
-export DATA_ROOT=/path/to/verified/splits
 export RUN_ROOT=/path/to/run/artifacts
 export HF_HOME="$RUN_ROOT/hub"
 ```
@@ -96,12 +111,29 @@ With bases fitted on validation and evaluated on test, α = 100 flips 5.4% of an
 
 ![Interventions with gradient bases fitted on validation](figures/prosqa/subspaces-valid.svg)
 
-The ProsQA training loops used 7.87 A100-hours in total, based on the padded-token training logs. The corresponding throughput was 21.3k tokens/s/GPU for Coconut and 52.5k for PaT.
-
 <!-- gsm-results:start -->
 
-## GSM8K-Aug results status
+## GSM8K-Aug held-out results
 
-The GSM8K-Aug held-out analyses require the completed CoT initializer and its subsequent Coconut run. The paper reports 35.7% with six thoughts and 7.7% with zero for GPT-2 Coconut. [Paper, Table 17](https://arxiv.org/pdf/2606.12689v2)
+The CoT initializer was selected at epoch index 15 (45.4% validation accuracy). The Coconut checkpoint was selected at epoch index 22 (36.6% validation accuracy). The selected GPT-2 Coconut checkpoint achieved **34.12%** with six thoughts and **8.49%** with zero on all 1,319 test examples. The paired change was **+25.63 percentage points** (95% CI [+23.12, +28.21]). The exact McNemar p-value was 3.109e-76.
+
+The paper reports 35.7% and 7.7%, respectively. The reproduced six-thought accuracy is 1.58 percentage points lower and the zero-thought accuracy is 0.79 points higher. [Paper, Table 17](https://arxiv.org/pdf/2606.12689v2)
+
+At α = 0, removing the gradient projection reduces GSM8K-Aug accuracy from 34.12% to 9.93% with a test-fitted basis and to 11.52% with a validation-fitted basis. Rank-matched random ablation yields 31.99% and 33.43%, respectively. The paper's test-fitted comparison is 9.2% and 34.6%. At α = 100, both test-fitted bases are disruptive. The gradient and random bases flip 83.7% and 85.2% of answers, compared with 85.7% and 85.4% in the paper. Validation-fitted bases give 83.7% and 85.1%. See [Tables 23–24](https://arxiv.org/pdf/2606.12689v2).
+
+Adjacent-step gradient-subspace overlap ranges from 0.41 to 0.51 across the two fits on GSM8K-Aug, compared with 0.79 to 1.00 on ProsQA. This reproduces the relative stability across tasks. See [Figure 5](https://arxiv.org/pdf/2606.12689v2) and the [combined results and figures](figures/full/results.md).
+
+![Gradient-subspace tests with bases fitted on validation](figures/full/subspaces-valid.svg)
 
 <!-- gsm-results:end -->
+
+## Training compute
+
+The four training loops consumed **66.57 A100-hours** based on the logged duration of each epoch. The throughput below uses padded tokens.
+
+| Run | A100-hours | Padded tokens/s/GPU |
+| --- | ---: | ---: |
+| ProsQA Coconut | 5.60 | 21,277 |
+| ProsQA PaT | 2.27 | 52,473 |
+| GSM8K-Aug CoT | 9.55 | 30,845 |
+| GSM8K-Aug Coconut | 49.14 | 4,104 |
