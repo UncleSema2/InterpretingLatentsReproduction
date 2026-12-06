@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "interpreting-latents-reproduction"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "matplotlib>=3.9",
+  "numpy>=2.0",
+  "scipy>=1.14",
+  "torch>=2.6",
+  "transformers==5.22.1",
+]
+
+[project.optional-dependencies]
+dev = ["pre-commit>=4.0", "pytest>=8.0", "ruff>=0.15", "ty>=0.0.20"]
+
+[tool.setuptools.packages.find]
+include = ["reproduction*"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

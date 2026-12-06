@@ -1,0 +1,86 @@
+{
+  "source": "https://raw.githubusercontent.com/darpanaswal/InterpretingLatents/a179b97192667b7d4c64b50b736b6d276cf82d86/data",
+  "splits": {
+    "prosqa_train.json": {
+      "rows": 17886,
+      "bytes": 30872695,
+      "sha256": "99e40ce7e9107fd02e35bcd78a7a4479bd57f415bab0a6efd37cc11a72e594f6",
+      "git_blob": "cf26632b9d3f4e812966563eed769b1cfe40c624",
+      "fields": [
+        "answer",
+        "edges",
+        "idx_to_symbol",
+        "neg_target",
+        "question",
+        "root",
+        "steps",
+        "target"
+      ]
+    },
+    "prosqa_valid.json": {
+      "rows": 300,
+      "bytes": 518208,
+      "sha256": "c74e0de24f1e90ec48b1a993e6458a7be4caeef3928f5104e3c2e45d689a5249",
+      "git_blob": "8df0c62fd6a6c55bfc31345181f505185c4efbd7",
+      "fields": [
+        "answer",
+        "edges",
+        "idx_to_symbol",
+        "neg_target",
+        "question",
+        "root",
+        "steps",
+        "target"
+      ]
+    },
+    "prosqa_test.json": {
+      "rows": 500,
+      "bytes": 856611,
+      "sha256": "82ddc0afe6ee30eb31bb16fa208e293e55278a20fa987098d48519cae7e12680",
+      "git_blob": "73ff837a94b1f10e604a6d31a4c2fa6c131b687f",
+      "fields": [
+        "answer",
+        "edges",
+        "idx_to_symbol",
+        "neg_target",
+        "question",
+        "root",
+        "steps",
+        "target"
+      ]
+    },
+    "gsm_train.json": {
+      "rows": 385620,
+      "bytes": 104324531,
+      "sha256": "93a266b1f7425a00463bb775de2946f9b30f76514944b5456bbffceb50b5de30",
+      "git_blob": "cb2b1ff1caa85166974b8b00cbe5619a070b1998",
+      "fields": [
+        "answer",
+        "question",
+        "steps"
+      ]
+    },
+    "gsm_valid.json": {
+      "rows": 500,
+      "bytes": 165759,
+      "sha256": "1833a3479186e4e6c0183aad32fb7ee343479c958f2a1b57631ec22f5ee3aa7f",
+      "git_blob": "eed02fd0d3417427f0033b06895e8a2cdfe4859d",
+      "fields": [
+        "answer",
+        "question",
+        "steps"
+      ]
+    },
+    "gsm_test.json": {
+      "rows": 1319,
+      "bytes": 447368,
+      "sha256": "46ce5b0c44fde0bfc8cf1e7492aa640b96111d9dcb80a54340d9911141a9caa9",
+      "git_blob": "1453c574308632fd6ec0d5c50b602dc7e8f27976",
+      "fields": [
+        "answer",
+        "question",
+        "steps"
+      ]
+    }
+  }
+}
